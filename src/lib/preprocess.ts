@@ -15,8 +15,8 @@ export interface PreprocessOptions {
  *
  * Instead of global top-N by score (which biases toward one platform),
  * allocate budget per platform proportional to comment count, then
- * within each platform take a mix of high-score and mid-score comments
- * to preserve disagreements.
+ * within each platform take the highest-scored comments plus an even spread
+ * of the lower-ranked ones, where minority views tend to sit.
  */
 export function preprocessComments(
 	comments: Comment[],
@@ -63,7 +63,7 @@ export function preprocessComments(
 		}
 	}
 
-	// Sample from each platform: 70% top-score, 30% mid-score
+	// Sample from each platform: 70% top-score, 30% spread evenly over the lower ranks
 	const sampled: Comment[] = [];
 	for (const p of activePlatforms) {
 		const group = byPlatform.get(p) ?? [];
@@ -72,17 +72,22 @@ export function preprocessComments(
 
 		const sorted = [...group].sort((a, b) => b.score - a.score);
 		const topCount = Math.ceil(budget * 0.7);
-		const midStart = topCount;
-		const midEnd = Math.min(sorted.length, topCount + Math.floor(budget * 0.3));
 
-		sampled.push(...sorted.slice(0, topCount));
-		if (midStart < sorted.length) {
-			sampled.push(...sorted.slice(midStart, midEnd));
-		}
+		sampled.push(
+			...sorted.slice(0, topCount),
+			...evenlySpaced(sorted.slice(topCount), budget - topCount),
+		);
 	}
 
 	// Truncate long comments
 	return sampled.map((c) => ({ ...c, text: truncateComment(c.text) }));
+}
+
+/** `count` items from the middle of equal-sized slices of `items`, in order. */
+function evenlySpaced<T>(items: T[], count: number): T[] {
+	if (count >= items.length) return items;
+	const step = items.length / count;
+	return Array.from({ length: count }, (_, i) => items[Math.floor((i + 0.5) * step)]);
 }
 
 function truncateComment(text: string): string {

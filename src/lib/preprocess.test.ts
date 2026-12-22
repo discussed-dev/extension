@@ -64,17 +64,38 @@ describe('preprocessComments', () => {
 		expect(hnCount).toBeGreaterThan(redditCount); // but HN has more comments so gets more
 	});
 
-	it('includes mid-score comments for diversity', () => {
-		const comments = Array.from({ length: 20 }, (_, i) =>
-			makeComment({ id: String(i), score: 100 - i * 5 }),
+	it('spends 70% of the budget on the top comments and spreads the rest over the lower ranks', () => {
+		const comments = Array.from({ length: 100 }, (_, i) =>
+			makeComment({ id: String(i), score: 100 - i }),
 		);
-		const result = preprocessComments(comments, { maxComments: 10 });
+		const scores = preprocessComments(comments, { maxComments: 10 }).map((c) => c.score);
 
-		// Should not only have the top 10 by score
-		const scores = result.map((c) => c.score);
-		const minScore = Math.min(...scores);
-		// Mid-score comments should bring in lower scores than pure top-10
-		expect(minScore).toBeLessThan(60);
+		expect(scores.slice(0, 7)).toEqual([100, 99, 98, 97, 96, 95, 94]);
+		// One from each third of the 93 comments left (scores 93 to 1).
+		expect(scores.slice(7)).toEqual([78, 47, 16]);
+	});
+
+	it('reaches comments with no replies on HN, where most scores are 0', () => {
+		const comments = Array.from({ length: 200 }, (_, i) =>
+			makeComment({ id: String(i), score: Math.max(0, 80 - i), platform: 'hn' }),
+		);
+		const result = preprocessComments(comments, { maxComments: 75 });
+
+		expect(result).toHaveLength(75);
+		expect(result.filter((c) => c.score === 0).length).toBeGreaterThan(10);
+	});
+
+	it('never picks a comment twice', () => {
+		for (const total of [11, 12, 37, 74, 76, 101]) {
+			const comments = Array.from({ length: total }, (_, i) =>
+				makeComment({ id: String(i), score: total - i }),
+			);
+			for (const maxComments of [10, 75, 100]) {
+				const ids = preprocessComments(comments, { maxComments }).map((c) => c.id);
+				expect(new Set(ids).size).toBe(ids.length);
+				expect(ids).toHaveLength(Math.min(total, maxComments));
+			}
+		}
 	});
 });
 

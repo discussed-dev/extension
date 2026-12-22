@@ -56,6 +56,18 @@ describe('summary prompt', () => {
 		expect(system).toContain('do not summarize the page');
 	});
 
+	it('allows quotation marks only around words copied exactly from a comment', async () => {
+		const system = String((await anthropicRequest()).system);
+		expect(system).toContain('Put words in quotation marks only when copied exactly');
+		expect(system).toContain('Never quote a comment written in another language than the summary');
+	});
+
+	it('asks for a well-argued minority view, sized honestly', async () => {
+		const system = String((await anthropicRequest()).system);
+		expect(system).toContain('give the strongest one a sentence');
+		expect(system).toContain('If there is none, do not mention it');
+	});
+
 	it('sets a length for Chinese, Japanese and Korean', async () => {
 		expect(String((await anthropicRequest()).system)).toContain('under 300 characters');
 	});
